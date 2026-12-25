@@ -424,7 +424,8 @@ function swatch(label,colors,cur,fn){const d=row('🎨',label,'');const w=docume
 const savePrefs=()=>{store('sitio-eu',me_);me.paint(me_.camisa,me_.chapeu)};
 function tabs(cur,arr){const w=document.createElement('div');w.className='row';for(const[id,l]of arr){const b=document.createElement('button');b.textContent=l;b.className=id===cur?'on':'';b.onclick=()=>open(id);w.append(b)}$('#body').append(w)}
 const MT=[['mercado','Vender'],['animais','Animais'],['pomar','Pomar'],['enfeites','Enfeites'],['melhorias','Melhorias']],DT=[['missoes','Missões'],['pedidos','Encomendas'],['vila','Vila'],['obras','Obras'],['feira','Feira'],['conquistas','Prêmios']];
-function render(){if(!view||view==='pesca'&&fishing)return;if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const b=$('#body'),sc=b.scrollTop;b.innerHTML='';const T=t=>$('#ttl').textContent=t;
+let hold=false;addEventListener('pointerdown',()=>hold=true,true);for(const e of['pointerup','pointercancel'])addEventListener(e,()=>hold=false,true);addEventListener('blur',()=>hold=false);
+function render(){if(hold||!view||view==='pesca'&&fishing)return;if(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const b=$('#body'),sc=b.scrollTop;b.innerHTML='';const T=t=>$('#ttl').textContent=t;
  if(view==='mercado'){T('🛒 Mercado');tabs(view,MT);for(const i in S.inv){const[ic,n]=ITEMS[i],v=venda(i);const d=row(ic,`${n} × ${S.inv[i]}`,`${v} 🪙 cada`,'Vender 1',rule(s=>{if(have(i,s)){add(s,i,-1);s.c+=v;say(null,'coin')}}));
     const all=document.createElement('button');all.className='go';all.textContent='Tudo';all.onclick=rule(s=>{const q=have(i,s);add(s,i,-q);s.c+=v*q;say(null,'coin')});d.append(all)}
   if(!used())row('📦','Celeiro vazio','Colha algo para vender')}
