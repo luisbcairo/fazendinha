@@ -19,10 +19,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #top>*{pointer-events:auto;padding:6px 12px}
 #lvl{min-width:150px}#bar{height:7px;background:#eadbb8;border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;background:#58b947}
 #coins{margin-left:auto;font-size:16px}
-#task{position:fixed;left:8px;top:calc(68px + env(safe-area-inset-top));padding:7px 11px;max-width:230px;font-size:12px}
+#task{position:fixed;left:8px;top:calc(68px + env(safe-area-inset-top));padding:7px 11px;max-width:230px;font-size:12px;text-align:left}
 </style>
 <div id="top"><div class="card" id="lvl"><b id="lv">Nível 1</b><div id="bar"><i></i></div><small id="xp"></small></div><div class="card" id="coins">🪙 0</div><div class="card" id="barnc">📦 0/60</div></div>
-<div class="card" id="task"></div>
+<button class="card" id="task"></button>
 
 <style>
 #dock{position:fixed;left:0;right:0;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:7px;pointer-events:none}
@@ -46,11 +46,26 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #tag{position:fixed;left:0;top:0;pointer-events:none}
 #tag span{position:absolute;transform:translate(-50%,-100%);background:#fff8e9;border-radius:20px;padding:0 4px;font-size:13px;box-shadow:0 2px 4px #0003;white-space:nowrap}
 </style>
+<style>
+#side{position:fixed;right:8px;top:calc(62px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:6px}
+#side button{width:44px;height:44px;font-size:21px;padding:0}
+#top,#task,#side,#dock{z-index:2}
+#night{position:fixed;inset:0;pointer-events:none;background:#101c55;opacity:0}
+#rain{position:fixed;inset:0;pointer-events:none;display:none;background-image:repeating-linear-gradient(105deg,transparent 0 13px,#dff3ff66 13px 14px,transparent 14px 31px);background-size:200px 200px;animation:rn .5s linear infinite}
+@keyframes rn{to{background-position:-54px 200px}}
+.fly{position:fixed;left:0;top:0;font-size:24px;pointer-events:none;z-index:4;transition:transform .7s cubic-bezier(.3,-.4,.7,1),opacity .7s}
+.it input{font:inherit;width:100%;padding:6px 8px;border-radius:9px;border:2px solid #e8cf9c;background:#fff;user-select:text}
+.sw{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}.sw button{width:28px;height:28px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #0004}.sw button.on{box-shadow:0 0 0 3px #3d2a17}
+#fish{position:relative;height:34px;border-radius:12px;background:#8fd0ea;margin:14px 0;overflow:hidden}#fish i,#fish b{position:absolute;top:0;bottom:0}#fish i{background:#58b947}#fish b{width:6px;background:#3d2a17}
+</style>
+<div id="night"></div><div id="rain"></div>
+<div id="side"><button class="card" id="all" title="Colher tudo">🧺</button><button class="card" id="snd" title="Som">🔇</button><button class="card" id="cfg" title="Sítio e amigos">⚙️</button></div>
 <div id="tag"></div>
 <div id="modal"><div class="card" id="sheet"><div id="head"><b id="ttl"></b><button id="x" aria-label="Fechar">✕</button></div><div id="body"></div></div></div>
 <div class="card" id="toast" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="firebase-config.js" onerror="this.remove()"></script>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
@@ -58,32 +73,92 @@ const $=s=>document.querySelector(s);
 const ITEMS={
  alface:['🥬','Alface',6],cenoura:['🥕','Cenoura',11],milho:['🌽','Milho',17],tomate:['🍅','Tomate',26],mandioca:['🥔','Mandioca',34],morango:['🍓','Morango',44],girassol:['🌻','Girassol',58],abobora:['🎃','Abóbora',80],cafe:['🫘','Café',110],
  ovo:['🥚','Ovo',30],leite:['🥛','Leite',62],bacon:['🍄','Trufa',120],
- farinha:['🌾','Farinha de mandioca',95],pao:['🍞','Pão de milho',110],bolo:['🍰','Bolo de cenoura',130],queijo:['🧀','Queijo minas',170],molho:['🥫','Molho de tomate',105],geleia:['🍯','Geleia de morango',175],paoq:['🧆','Pão de queijo',420],cafeleite:['☕','Café com leite',260]};
+ farinha:['🌾','Farinha de mandioca',95],pao:['🍞','Pão de milho',110],bolo:['🍰','Bolo de cenoura',130],queijo:['🧀','Queijo minas',170],molho:['🥫','Molho de tomate',105],geleia:['🍯','Geleia de morango',175],paoq:['🧆','Pão de queijo',420],cafeleite:['☕','Café com leite',260],
+ manga:['🥭','Manga',40],laranja:['🍊','Laranja',30],jabuticaba:['🫐','Jabuticaba',65],coco:['🥥','Coco',90],
+ lambari:['🐟','Lambari',18],tilapia:['🐠','Tilápia',55],dourado:['🐡','Dourado',190],
+ suco:['🧃','Suco de laranja',120],cocada:['🍥','Cocada',230],peixefrito:['🍤','Peixe frito',210]};
+// id: [nível, preço da muda, segundos até dar fruta, cor]
+const TREES={laranja:[2,90,240,0xff9a1f],manga:[4,200,420,0xffb52e],jabuticaba:[6,380,600,0x3b1b52],coco:[8,600,900,0x7a5a2a]};
+const DECOS={cerca:['🪵','Cerca',8],flores:['🌷','Canteiro de flores',20],banco:['🪑','Banco',45],fogueira:['🔥','Fogueira',80],poste:['🏮','Lampião',60],boneco:['🧑‍🌾','Espantalho',100]};
+const MOVABLE={casa:'Casa',celeiro:'Celeiro',mercado:'Barraca do mercado',forno:'Forno a lenha',casafarinha:'Casa de farinha',cozinha:'Cozinha da roça',queijaria:'Queijaria'};
+const MISSIONS={colher:['Colha %n canteiros',12],plantar:['Plante %n sementes',12],regar:['Regue %n canteiros',8],entregar:['Entregue %n encomendas',2],pescar:['Pesque %n peixes',3],bichos:['Recolha %n produtos dos animais',3]};
+const BADGES=[['colher',[10,100,500],'🌾','Mão na terra'],['entregar',[1,10,50],'🚚','Entregador'],['pescar',[1,20,100],'🎣','Pescador'],['bichos',[5,50,200],'🐮','Tratador'],['fazer',[1,20,100],'🍞','Mestre da cozinha'],['feira',[1,4,12],'🎀','Fita da feira']];
+const FAIR=['milho','tomate','morango','mandioca','abobora','ovo','leite','laranja'];
+const day=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4)/864e5)},week=()=>Math.floor((day()+3)/7);
+function rng(a){return()=>(a=(a*48271)%2147483647)/2147483647}
+const weather=()=>{const b=Math.floor(now()/300);return rng(b*7919+11),(b*2654435761%97)<18};
 // id: [nível, custo da semente, segundos, xp, cor do fruto]
 const CROPS={alface:[1,2,20,2,0x8fd14f],cenoura:[1,4,45,3,0xff8c2a],milho:[2,7,90,5,0xffd23f],tomate:[3,10,150,7,0xe8412c],mandioca:[4,13,240,10,0xa9744f],morango:[5,18,360,13,0xff3d6e],girassol:[6,24,600,18,0xffc400],abobora:[8,32,900,26,0xf57c00],cafe:[10,45,1500,38,0x8e1f1f]};
 const ANIMALS={galinha:['🐔','Galinha',2,80,'milho','ovo',60,6],vaca:['🐄','Vaca',4,350,'milho','leite',180,14],porco:['🐖','Porco trufeiro',7,800,'mandioca','bacon',420,30]};
 const SHOPS={casafarinha:['🛖','Casa de farinha',4,300,[['farinha',{mandioca:2},60,16]]],
  forno:['🥖','Forno a lenha',3,200,[['pao',{milho:3,ovo:1},90,18],['bolo',{cenoura:4,ovo:2},150,24],['paoq',{farinha:2,queijo:1,ovo:1},300,55]]],
- cozinha:['🍳','Cozinha da roça',5,600,[['molho',{tomate:3},120,20],['geleia',{morango:3},200,30],['cafeleite',{cafe:1,leite:2},120,40]]],
+ cozinha:['🍳','Cozinha da roça',5,600,[['molho',{tomate:3},120,20],['geleia',{morango:3},200,30],['cafeleite',{cafe:1,leite:2},120,40],['suco',{laranja:3},60,14],['cocada',{coco:2},150,30],['peixefrito',{tilapia:2,farinha:1},180,36]]],
  queijaria:['🧀','Queijaria',6,900,[['queijo',{leite:2},240,28]]]};
 const NEED=l=>Math.round(30*Math.pow(l,1.7));
 // ---------- estado ----------
 const KEY='sitio-boa-vista-v1';
-const fresh=()=>({c:60,xp:0,l:1,inv:{},cap:60,plots:Array(16).fill(null).map(()=>({})),animals:[],shops:{},orders:[],done:0});
-function load(d){let s=d&&d.plots?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}return Object.assign(fresh(),s||{})}
+const fresh=()=>({c:60,xp:0,l:1,inv:{},cap:60,plots:Array(16).fill(null).map(()=>({})),animals:[],shops:{},orders:[],done:0,trees:[],decos:[],pos:{},st:{},bd:{},day:null,fair:null,nome:'Sítio Boa Vista',dogs:['Vick','Stella'],seen:0});
+const norm=d=>Object.assign(fresh(),d||{});
+function load(d){let s=d&&d.plots?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}return norm(s)}
 let S,tool='mao',seed='alface';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const me_=Object.assign({nome:'Eu',camisa:0x3d6fb4,chapeu:0xd9a441,som:false},store('sitio-eu')||{});
+const save=()=>{if(S&&!room_){S.seen=now();store(KEY,S)}};
 const now=()=>Date.now()/1000;
-const have=i=>S.inv[i]||0, used=()=>Object.values(S.inv).reduce((a,b)=>a+b,0);
-function add(i,n){S.inv[i]=have(i)+n;if(S.inv[i]<=0)delete S.inv[i]}
-let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',1900)}
-function gain(x){S.xp+=x;while(S.xp>=NEED(S.l)){S.xp-=NEED(S.l);S.l++;S.c+=25*S.l;toast(`⭐ Nível ${S.l}! +${25*S.l} moedas`)}}
-function room(n=1){if(used()+n<=S.cap)return true;toast('Celeiro cheio: venda no mercado ou amplie');return false}
-function makeOrder(){const pool=Object.keys(ITEMS).filter(unlocked);const names=['Dona Cida','Seu Zé','Feira do sábado','Padaria da vila','Tia Lurdes','Mercadinho do Tonho'];const w={};const k=1+(Math.random()<Math.min(.7,S.l/8)?1:0);for(let i=0;i<k;i++){const it=pool[Math.random()*pool.length|0];w[it]=(w[it]||0)+1+(Math.random()*(ITEMS[it][2]<50?5:2)|0)}
+const have=(i,s=S)=>s.inv[i]||0, used=(s=S)=>Object.values(s.inv).reduce((a,b)=>a+b,0);
+function add(s,i,n){s.inv[i]=have(i,s)+n;if(s.inv[i]<=0)delete s.inv[i]}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',2200)}
+// ---------- som ----------
+let AC,musicT;
+function tone(f,d=.12,type='triangle',v=.09,when=0){if(!me_.som||!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+when;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
+const SFX={plant:[220,330],water:[500,420,360],harvest:[523,659,784],coin:[988,1319],level:[523,659,784,1047],no:[180],fish:[392,523,392,659]};
+const sfx=n=>(SFX[n]||[]).forEach((f,i)=>tone(f,.14,'triangle',.09,i*.07));
+function audio(){if(!me_.som)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){return}if(!musicT){let k=0;const scale=[262,294,330,392,440,523];musicT=setInterval(()=>{if(!me_.som||document.hidden)return;if(k%8===0)tone(131,1.6,'sine',.05);if(Math.random()<.6)tone(scale[Math.random()*scale.length|0],.8,'sine',.035);k++},450)}}
+// ---------- regras (todas mexem só no estado recebido) ----------
+let ev=[];const say=(m,snd,fly)=>ev.push({m,snd,fly});
+function gain(s,x){s.xp+=x;while(s.xp>=NEED(s.l)){s.xp-=NEED(s.l);s.l++;s.c+=25*s.l;say(`⭐ Nível ${s.l}! +${25*s.l} moedas`,'level')}}
+function room(s,n=1){if(used(s)+n<=s.cap)return true;say('Celeiro cheio: venda no mercado ou amplie','no');return false}
+function count(s,k,n=1){s.st[k]=(s.st[k]||0)+n;
+ if(s.day)for(const m of s.day.m)if(m.k===k&&!m.ok){m.p+=n;if(m.p>=m.n){m.ok=1;s.c+=m.c;say(`✅ Missão cumprida! +${m.c} moedas`,'coin');gain(s,m.x)}}
+ for(const[bk,lv,ic,nm]of BADGES)if(bk===k){const got=s.bd[bk]||0;if(got<lv.length&&s.st[k]>=lv[got]){s.bd[bk]=got+1;const r=40*(got+1)**2;s.c+=r;say(`${ic} Conquista: ${nm} ${'★'.repeat(got+1)} +${r}`,'level')}}}
+function daily(s){while(s.orders.length<3)s.orders.push(makeOrder(s));
+ if(!s.day||s.day.d!==day()){const r=rng(day()*31+7),keys=Object.keys(MISSIONS).filter(k=>k!=='bichos'||s.animals.length),m=[];while(m.length<3){const k=keys.splice(r()*keys.length|0,1)[0];m.push({k,n:MISSIONS[k][1],p:0,c:30+s.l*15,x:6+s.l*4})}s.day={d:day(),m}}
+ if(!s.fair||s.fair.w!==week()){const opts=FAIR.filter(i=>unlocked(i,s));const i=(opts.length?opts:['alface','cenoura'])[week()%(opts.length||2)];s.fair={w:week(),i,n:15+s.l*3,p:0,paid:0}}}
+function makeOrder(s){const pool=Object.keys(ITEMS).filter(i=>unlocked(i,s));const names=['Dona Cida','Seu Zé','Feira do sábado','Padaria da vila','Tia Lurdes','Mercadinho do Tonho'];const w={};const k=1+(Math.random()<Math.min(.7,s.l/8)?1:0);for(let i=0;i<k;i++){const it=pool[Math.random()*pool.length|0];w[it]=(w[it]||0)+1+(Math.random()*(ITEMS[it][2]<50?5:2)|0)}
  const v=Object.entries(w).reduce((a,[i,n])=>a+ITEMS[i][2]*n,0);return{n:names[Math.random()*names.length|0],w,c:Math.round(v*1.6),x:Math.max(4,Math.round(v/9))}}
-function unlocked(i){if(CROPS[i])return CROPS[i][0]<=S.l;for(const a of S.animals)if(ANIMALS[a.k][5]===i)return true;for(const k in S.shops)for(const r of SHOPS[k][4])if(r[0]===i&&Object.keys(r[1]).every(unlocked))return true;return false}
-const fmt=s=>s>=60?`${Math.floor(s/60)}m${String(Math.ceil(s%60)%60).padStart(2,'0')}`:`${Math.ceil(s)}s`;
+function unlocked(i,s=S){if(CROPS[i])return CROPS[i][0]<=s.l;if(s.trees.some(t=>t.k===i))return true;if(i==='lambari')return true;for(const a of s.animals)if(ANIMALS[a.k][5]===i)return true;for(const k in s.shops)for(const r of SHOPS[k][4])if(r[0]===i&&Object.keys(r[1]).every(x=>unlocked(x,s)))return true;return false}
+const fmt=s=>s>=60?`${Math.floor(s/60)}m${String(Math.floor(s%60)).padStart(2,'0')}`:`${Math.ceil(s)}s`;
 const prog=p=>Math.min(1,(now()-p.t)/(CROPS[p.k][2]*(p.w?0.65:1)));
+function water(p){const pr=prog(p);p.w=1;p.t=now()-pr*CROPS[p.k][2]*.65}
+function harvest(s,i){const p=s.plots[i];if(!p||!p.k||prog(p)<1||!room(s,2))return false;add(s,p.k,2);say(null,'harvest',{i:p.k,at:['plot',i]});const x=CROPS[p.k][3];s.plots[i]={};count(s,'colher');gain(s,x);return true}
+function plotRule(s,i,tl,sd){const p=s.plots[i];if(!p)return;
+ if(p.k){if(prog(p)>=1)harvest(s,i);else if(tl==='regar'&&!p.w){water(p);say(null,'water',{i:'💧',at:['plot',i]});count(s,'regar')}else say(`${ITEMS[p.k][1]}: faltam ${fmt((1-prog(p))*CROPS[p.k][2]*(p.w?.65:1))}`)}
+ else if(tl==='plantar'){const c=CROPS[sd];if(s.c<c[1])return say('Faltam moedas','no');s.c-=c[1];s.plots[i]={k:sd,t:now()};if(weather())s.plots[i].w=1;say(null,'plant');count(s,'plantar')}
+ else say('Escolha 🌱 Plantar e uma semente')}
+function pay(s,c){if(s.c<c){say('Faltam moedas','no');return false}s.c-=c;return true}
+// ---------- multiplayer (Firebase) ----------
+let db=null,room_=null,pid=Math.random().toString(36).slice(2,9),others={};
+const CFG=window.SITIO_FIREBASE;
+const loadJs=u=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)});
+function emit(){const e=ev;ev=[];let snd;for(const x of e){if(x.m)toast(x.m);if(x.fly)fly(x.fly);if(x.snd&&x.snd!==snd)sfx(snd=x.snd)}}
+// aplica uma regra no estado local ou, a dois, numa transação
+function act(fn){
+ if(!room_){ev=[];fn(S);daily(S);emit();changed();return}
+ let out=[];db.ref(`rooms/${room_}/s`).transaction(cur=>{if(cur===null)return cur;const s=norm(JSON.parse(cur));ev=[];fn(s);daily(s);out=ev;return JSON.stringify(s)},(err,ok)=>{if(err){toast('Sem conexão com a fazenda');return}if(ok){ev=out;emit()}},false)}
+function changed(){sync();ui();save();render()}
+async function connect(code,create){
+ const v='https://www.gstatic.com/firebasejs/10.12.5/';
+ try{if(!window.firebase){await loadJs(v+'firebase-app-compat.js');await loadJs(v+'firebase-database-compat.js');firebase.initializeApp(CFG)}db=firebase.database();
+  const ref=db.ref(`rooms/${code}/s`);const snap=await ref.once('value');
+  if(!snap.exists()){if(!create){toast('Convite não encontrado');return false}await ref.set(JSON.stringify(S))}
+  save();room_=code;store('sitio-sala',code);
+  ref.on('value',q=>{if(!q.val())return;S=norm(JSON.parse(q.val()));daily(S);changed()});
+  const mine=db.ref(`rooms/${code}/p/${pid}`);mine.onDisconnect().remove();presence();
+  db.ref(`rooms/${code}/p`).on('value',q=>{others=q.val()||{};delete others[pid]});
+  toast('👫 Fazenda compartilhada');return true}
+ catch(e){toast('Não consegui conectar ao Firebase');return false}}
+function presence(emote){if(!room_)return;db.ref(`rooms/${room_}/p/${pid}`).update({nome:me_.nome,camisa:me_.camisa,chapeu:me_.chapeu,x:+goal.x.toFixed(2),z:+goal.z.toFixed(2),...(emote?{e:emote,et:Date.now()}:{})})}
+function leave(){db.ref(`rooms/${room_}/p/${pid}`).remove();db.ref(`rooms/${room_}`).off();db.ref(`rooms/${room_}/s`).off();db.ref(`rooms/${room_}/p`).off();room_=null;others={};store('sitio-sala','');S=load();changed()}
 // ---------- cena ----------
 const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(2,devicePixelRatio));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;document.body.prepend(R.domElement);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xa9d8ef);
@@ -96,19 +171,20 @@ const M={};const mat=c=>M[c]||(M[c]=new THREE.MeshLambertMaterial({color:c}));
 const G={box:new THREE.BoxGeometry(1,1,1),ball:new THREE.IcosahedronGeometry(.5,1),cone:new THREE.ConeGeometry(.5,1,6),cyl:new THREE.CylinderGeometry(.5,.5,1,10),roof:new THREE.ConeGeometry(.75,1,4)};
 function part(g,c,sx,sy,sz,x,y,z,parent){const m=new THREE.Mesh(G[g],mat(c));m.scale.set(sx,sy,sz);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;parent&&parent.add(m);return m}
 const world=new THREE.Group();scene.add(world);
-part('box',0x86c65a,44,1,44,0,-.5,0,world);part('box',0x8a6a45,44,3,44,0,-2.5,0,world);
+const clicks=[];const hit=(obj,d)=>{obj.traverse(o=>o.userData=d);clicks.push(obj)};
+const ground=part('box',0x86c65a,44,1,44,0,-.5,0,world);part('box',0x8a6a45,44,3,44,0,-2.5,0,world);
 part('box',0xd9bd8a,2,.04,44,-6,.02,0,world);part('box',0xd9bd8a,30,.04,2,3,.03,-6,world);
-const pond=part('cyl',0x59b9dd,7,.1,6,12,.05,11,world);
+const pond=part('cyl',0x59b9dd,7,.1,6,12,.05,11,world);hit(pond,{t:'lago'});
 let rnd=7;const rand=()=>(rnd=(rnd*16807)%2147483647)/2147483647;
 function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);part('cyl',0x7a5230,.35*s,1.2*s,.35*s,0,.6*s,0,g);const c=[0x3f9b4b,0x56ad45,0x2f8a55][rand()*3|0];part('ball',c,1.8*s,1.6*s,1.8*s,0,1.8*s,0,g);part('ball',c,1.2*s,1.1*s,1.2*s,.3*s,2.6*s,.1*s,g);world.add(g)}
 for(let i=0;i<70;i++){const e=i%4,t=rand()*40-20,d=18+rand()*3;tree(e<2?t:(e==2?-d:d),e<2?(e?d:-d):t,.7+rand()*.6)}
 for(let i=0;i<120;i++){const x=rand()*40-20,z=rand()*40-20;if(Math.abs(x+6)<1.5||Math.abs(z+6)<1.5||(Math.abs(x)<5&&Math.abs(z)<5))continue;part('ball',[0xffffff,0xffe066,0xff8fb1,0x6fb24a][i%4],.2,.2,.2,x,.1,z,world)}
 for(let i=-21;i<=21;i+=1.5){for(const [x,z] of [[i,-21.5],[i,21.5],[-21.5,i],[21.5,i]])part('box',0xc89a62,.2,.9,.2,x,.45,z,world)}
 function house(x,z,w,h,d,wall,roof){const g=new THREE.Group();g.position.set(x,0,z);part('box',wall,w,h,d,0,h/2,0,g);const r=part('roof',roof,w*1.05,h*.8,d*1.05,0,h*1.4,0,g);r.rotation.y=Math.PI/4;part('box',0x6d4526,.7,1.1,.1,0,.55,d/2+.03,g);part('box',0x9fd8ff,.55,.55,.1,-w*.3,h*.6,d/2+.03,g);part('box',0x9fd8ff,.55,.55,.1,w*.3,h*.6,d/2+.03,g);world.add(g);return g}
-const clicks=[];const hit=(obj,d)=>{obj.traverse(o=>o.userData=d);clicks.push(obj)};
-hit(house(-12,-12,4,2.6,3.4,0xfff1d6,0xd0563a),{t:'casa'});
-hit(house(2,-12,4.4,2.8,3.6,0xc9412f,0x7d2b22),{t:'celeiro'});
+const casa=house(-12,-12,4,2.6,3.4,0xfff1d6,0xd0563a);hit(casa,{t:'casa'});
+const barn=house(2,-12,4.4,2.8,3.6,0xc9412f,0x7d2b22);hit(barn,{t:'celeiro'});
 const stall=new THREE.Group();stall.position.set(-11,0,1);for(const x of[-1.4,1.4])part('box',0x8a5a32,.2,2,.2,x,1,0,stall);part('box',0xa9743f,3.2,.9,1.2,0,.45,0,stall);for(let i=0;i<6;i++)part('box',i%2?0xffffff:0xe8503a,.55,.2,1.8,-1.4+i*.56,2.15,0,stall);for(let i=0;i<7;i++)part('ball',[0xff8c2a,0x8fd14f,0xe8412c][i%3],.35,.35,.35,-1.2+i*.4,1.05,.2,stall);world.add(stall);hit(stall,{t:'mercado'});
+
 // canteiros
 const plots=[];
 for(let i=0;i<30;i++){const col=i%6,row=i/6|0,g=new THREE.Group();g.position.set(-2.8+col*1.55,0,-2.8+row*1.55);const soil=part('box',0x9a6a40,1.35,.18,1.35,0,.09,0,g);const fx=new THREE.Group();g.add(fx);world.add(g);hit(soil,{t:'plot',i});plots.push({g,soil,fx,key:''})}
@@ -128,89 +204,199 @@ function beast(a,idx){const g=new THREE.Group();const k=a.k;
  if(k==='galinha'){part('ball',0xffffff,.7,.6,.85,0,.45,0,g);part('ball',0xffffff,.4,.45,.4,0,.85,.3,g);part('cone',0xffa21f,.15,.25,.15,0,.83,.55,g).rotation.x=Math.PI/2;part('box',0xe8412c,.08,.18,.2,0,1.1,.3,g)}
  else{const c=k==='vaca'?0xfaf6ee:0xf4a3ac;part('box',c,.9,.8,1.5,0,.8,0,g);part('box',c,.7,.65,.6,0,1.15,.9,g);part('box',0xe98b98,.5,.3,.15,0,1,1.24,g);for(const x of[-.3,.3])for(const z of[-.5,.5])part('box',k==='vaca'?0x4a3a2e:c,.22,.45,.22,x,.22,z,g);if(k==='vaca'){part('box',0x333333,.92,.45,.5,0,.95,-.3,g);for(const x of[-.3,.3])part('cone',0xe8d8a8,.15,.3,.15,x,1.6,.85,g)}}
  g.position.set(-14+(idx%3)*2+Math.random(),0,9+(idx/3|0)*1.5);world.add(g);hit(g,{t:'bicho',i:idx});beasts.push({g,x:g.position.x,z:g.position.z,ph:Math.random()*7})}
+
 // oficinas
-const SPOT={forno:[8,-12],casafarinha:[13,-4],cozinha:[13,3],queijaria:[-12,-2.5]},built={};
-function drawShop(k){if(built[k])world.remove(built[k]);const[x,z]=SPOT[k],has=S.shops[k];let g;
+const SPOT={casa:[-12,-12],celeiro:[2,-12],mercado:[-11,1],forno:[8,-12],casafarinha:[13,-4],cozinha:[13,3],queijaria:[-12,-2.5]},built={},shopKey={};
+const spot=k=>(S&&S.pos[k])||SPOT[k];
+function drawShop(k){const[x,z]=spot(k),has=S.shops[k],key=`${!!has}${x},${z}`;if(shopKey[k]===key)return;shopKey[k]=key;if(built[k]){world.remove(built[k]);clicks.splice(clicks.indexOf(built[k]),1)}let g;
  if(has){const col={forno:[0xe8a06a,0x8a3f28],casafarinha:[0xe9d29a,0xb08a3c],cozinha:[0xbfe0d2,0x3f7f8a],queijaria:[0xfff0a8,0x5a78b8]}[k];g=house(x,z,2.8,2,2.4,col[0],col[1]);if(k==='forno')part('box',0x8d8d8d,.5,1.6,.5,.9,2.8,-.4,g)}
  else{g=new THREE.Group();g.position.set(x,0,z);part('box',0xcbb183,2.8,.1,2.4,0,.05,0,g);part('box',0x8a5a32,.15,1,.15,0,.5,0,g);part('box',0xfff1d6,1.2,.7,.15,0,1.2,0,g);world.add(g)}
  built[k]=g;hit(g,{t:'oficina',k})}
-// fazendeiro
-const me=new THREE.Group();part('box',0x3d6fb4,.55,.6,.35,0,.75,0,me);part('ball',0xf0b98d,.55,.55,.55,0,1.32,0,me);part('cyl',0xd9a441,.95,.08,.95,0,1.55,0,me);part('cyl',0xd9a441,.5,.3,.5,0,1.7,0,me);for(const x of[-.15,.15])part('box',0x54402e,.2,.45,.22,x,.23,0,me);me.position.set(-5,0,3);world.add(me);const goal=me.position.clone();
+// pomar
+const TSPOT=[...Array(8)].map((_,i)=>[5+(i%4)*3,9+(i/4|0)*3.2-(i%4===2||i%4===3?0:0)]).map(([x,z],i)=>i%4<1?[2.5,z]:[x,z]);
+[[-1,9],[2.5,9],[2.5,13],[-1,13],[16,9],[16,13],[-5,14],[-1,17]].forEach((p,i)=>TSPOT[i]=p);
+let decoG=new THREE.Group(),treeG=new THREE.Group();world.add(decoG,treeG);let decoKey='',treeKey='';
+function unhit(g){for(const c of g.children){const i=clicks.indexOf(c);if(i>=0)clicks.splice(i,1)}}
+function drawTrees(){const key=S.trees.map(t=>t.k+(now()-t.t>=TREES[t.k][2]?1:0)).join();if(key===treeKey)return;treeKey=key;unhit(treeG);treeG.clear();
+ S.trees.forEach((t,i)=>{const g=new THREE.Group(),[x,z]=TSPOT[i];g.position.set(x,0,z);const c=TREES[t.k][3],ripe=now()-t.t>=TREES[t.k][2];
+  if(t.k==='coco'){part('cyl',0x9a7445,.3,2.6,.3,0,1.3,0,g);for(let k=0;k<6;k++){const f=part('box',0x3f9b4b,1.5,.1,.4,Math.cos(k*1.05)*.65,2.6,Math.sin(k*1.05)*.65,g);f.rotation.y=-k*1.05}}
+  else{part('cyl',0x7a5230,.35,1.1,.35,0,.55,0,g);part('ball',t.k==='jabuticaba'?0x2f8a55:0x3f9b4b,1.8,1.7,1.8,0,1.75,0,g)}
+  if(ripe)for(let k=0;k<6;k++)part('ball',c,.34,.34,.34,Math.cos(k)*.75,t.k==='coco'?2.35:1.5+(k%3)*.35,Math.sin(k)*.75,g);
+  treeG.add(g);hit(g,{t:'arvore',i})})}
+// decoração
+function drawDecos(){const key=JSON.stringify(S.decos);if(key===decoKey)return;decoKey=key;unhit(decoG);decoG.clear();
+ S.decos.forEach((d,i)=>{const g=new THREE.Group();g.position.set(d.x,0,d.z);g.rotation.y=(d.r||0)*Math.PI/2;
+  if(d.k==='cerca'){for(const x of[-.6,0,.6])part('box',0xb98a55,.14,.75,.14,x,.37,0,g);part('box',0xc89a62,1.45,.12,.08,0,.5,0,g)}
+  if(d.k==='flores'){part('box',0x8a6a45,1.1,.15,.7,0,.08,0,g);for(let k=0;k<8;k++)part('ball',[0xff6f91,0xffd23f,0xffffff,0xa06bff][k%4],.24,.24,.24,-.4+(k%4)*.27,.3,k<4?-.15:.15,g)}
+  if(d.k==='banco'){part('box',0xa9743f,1.3,.12,.45,0,.45,0,g);part('box',0xa9743f,1.3,.4,.1,0,.75,-.2,g);for(const x of[-.5,.5])part('box',0x6d4526,.12,.45,.4,x,.22,0,g)}
+  if(d.k==='fogueira'){for(let k=0;k<6;k++)part('ball',0x8d8d8d,.25,.2,.25,Math.cos(k)*.45,.1,Math.sin(k)*.45,g);const f=part('cone',0xff8c1a,.5,.8,.5,0,.45,0,g);f.userData.flame=1}
+  if(d.k==='poste'){part('cyl',0x4a3a2e,.12,2,.12,0,1,0,g);part('box',0xffe27a,.35,.4,.35,0,2.15,0,g)}
+  if(d.k==='boneco'){part('box',0x8a5a32,.12,1.4,.12,0,.7,0,g);part('box',0xc0504d,1.1,.45,.25,0,1.05,0,g);part('ball',0xe9d29a,.45,.45,.45,0,1.5,0,g);part('cone',0xb08a3c,.8,.4,.8,0,1.85,0,g)}
+  decoG.add(g);hit(g,{t:'deco',i})})}
+// fazendeiros e cachorros
+function farmer(cam_,hat){const g=new THREE.Group();const shirt=part('box',cam_,.55,.6,.35,0,.75,0,g);part('ball',0xf0b98d,.55,.55,.55,0,1.32,0,g);const h1=part('cyl',hat,.95,.08,.95,0,1.55,0,g),h2=part('cyl',hat,.5,.3,.5,0,1.7,0,g);for(const x of[-.15,.15])part('box',0x54402e,.2,.45,.22,x,.23,0,g);g.paint=(c,h)=>{shirt.material=mat(c);h1.material=h2.material=mat(h)};return g}
+const me=farmer(me_.camisa,me_.chapeu);me.position.set(-5,0,3);world.add(me);const goal=me.position.clone(),friends={};
+function dog(c,c2){const g=new THREE.Group();part('box',c,.35,.32,.65,0,.38,0,g);part('box',c,.3,.3,.3,0,.65,.4,g);part('box',c2,.18,.14,.16,0,.58,.6,g);for(const x of[-.14,.14]){part('box',c2,.09,.2,.07,x,.85,.36,g);for(const z of[-.22,.22])part('box',c,.1,.24,.1,x,.12,z,g)}const t=part('box',c2,.08,.35,.08,0,.62,-.34,g);t.rotation.x=-.6;g.tail=t;world.add(g);hit(g,{t:'cao'});return g}
+const dogs=[dog(0xc98a4b,0x7a4a22),dog(0x3a3232,0xf4eee6)];dogs.forEach((d,i)=>{d.position.set(-6+i*2,0,4);d.traverse(o=>o.userData={t:'cao',i});d.goal=d.position.clone();d.wait=0});
 function clouds(){const a=[];for(let i=0;i<5;i++){const g=new THREE.Group();for(let j=0;j<3;j++){const m=new THREE.Mesh(G.ball,mat(0xffffff));m.scale.set(2.5-j*.4,1,1.6);m.position.set(j*1.3,j%2*.3,0);g.add(m)}g.position.set(-25+i*11,13,-22+i*3);scene.add(g);a.push(g)}return a}
 const sky=clouds();
+// estações (hemisfério sul)
+const SEASON=(()=>{const m=new Date().getMonth();return m>=11||m<2?['☀️','Verão',0x86c65a]:m<5?['🍂','Outono',0xa9b556]:m<8?['❄️','Inverno',0x9db884]:['🌸','Primavera',0x8fd067]})();
+ground.material=mat(SEASON[2]);
+// ---------- efeitos ----------
+const v3=new THREE.Vector3();
+function screen(x,y,z){v3.set(x,y,z).project(cam);return[(v3.x+1)/2*innerWidth,(1-v3.y)/2*innerHeight]}
+function fly({i,at}){const[x,y]=at[0]==='plot'?screen(plots[at[1]].g.position.x,1,plots[at[1]].g.position.z):screen(at[1],2,at[2]);const ic=ITEMS[i]?ITEMS[i][0]:i;
+ for(let k=0;k<(ITEMS[i]?3:1);k++){const e=document.createElement('span');e.className='fly';e.textContent=ic;e.style.transform=`translate(${x+(k-1)*18}px,${y}px)`;document.body.append(e);const to=ITEMS[i]?$('#barnc').getBoundingClientRect():{left:x,top:y-60};
+  setTimeout(()=>{e.style.transform=`translate(${to.left+20}px,${to.top}px)`;e.style.opacity=.2},30+k*80);setTimeout(()=>e.remove(),900+k*80)}}
 // ---------- ações ----------
-function unlockPlots(){return S.plots.length}
-function plotAct(i){const p=S.plots[i];if(!p){return buyPlots()}
- if(p.k){const pr=prog(p);if(pr>=1){if(!room(2))return;const n=2;add(p.k,n);gain(CROPS[p.k][3]);toast(`+${n} ${ITEMS[p.k][0]} ${ITEMS[p.k][1]}`);S.plots[i]={}}else if(tool==='regar'&&!p.w){const left=(1-pr);p.w=1;p.t=now()-pr*CROPS[p.k][2]*.65;toast('💧 Regado: cresce mais rápido')}else toast(`${ITEMS[p.k][1]}: faltam ${fmt((1-pr)*CROPS[p.k][2]*(p.w?.65:1))}`)}
- else if(tool==='plantar'){const c=CROPS[seed];if(S.c<c[1])return toast('Faltam moedas');S.c-=c[1];S.plots[i]={k:seed,t:now()}}
- else toast('Escolha 🌱 Plantar e uma semente')}
-function buyPlots(){const cost=S.plots.length*15;if(S.plots.length>=30)return;if(S.c<cost)return toast(`6 canteiros novos custam ${cost} 🪙`);S.c-=cost;const n=Math.min(30,S.plots.length+6);while(S.plots.length<n)S.plots.push({});toast('🟫 Roça ampliada')}
-function beastAct(i){const a=S.animals[i];if(!a)return;const A=ANIMALS[a.k];
- if(a.t){const left=A[6]-(now()-a.t);if(left>0)return toast(`${A[1]}: faltam ${fmt(left)}`);if(!room())return;add(A[5],1);a.t=0;gain(A[7]/2|0);toast(`+1 ${ITEMS[A[5]][0]} ${ITEMS[A[5]][1]}`)}
- else{if(!have(A[4]))return toast(`Precisa de 1 ${ITEMS[A[4]][0]} ${ITEMS[A[4]][1]} para alimentar`);add(A[4],-1);a.t=now();gain(A[7]/2|0);toast(`${A[0]} alimentado(a)`)}}
-function tap(d){if(d.t==='plot')plotAct(d.i);else if(d.t==='bicho')beastAct(d.i);else if(d.t==='oficina')open(d.k);else if(d.t==='celeiro')open('celeiro');else if(d.t==='mercado')open('mercado');else open('livro');ui();save()}
+let placing=null,paintTool=null,lastBuy=0;
+function plotAct(i){if(i>=S.plots.length)return confirmPlots();const t=tool,sd=seed;act(s=>plotRule(s,i,t,sd))}
+function buyPlots(){act(s=>{if(s.plots.length>=30)return;if(!pay(s,s.plots.length*15))return;const n=Math.min(30,s.plots.length+6);while(s.plots.length<n)s.plots.push({});say('🟫 Roça ampliada','coin')})}
+function confirmPlots(){if(S.plots.length<30)open('ampliar')}
+function harvestAll(){act(s=>{let n=0;for(let i=0;i<s.plots.length;i++)if(harvest(s,i))n++;s.trees.forEach((t,i)=>{if(treeRule(s,i,true))n++});if(!n)say('Nada pronto para colher ainda')})}
+function treeRule(s,i,quiet){const t=s.trees[i];if(!t)return false;const left=TREES[t.k][2]-(now()-t.t);if(left>0){if(!quiet)say(`${ITEMS[t.k][1]}: fruta em ${fmt(left)}`);return false}if(!room(s,3))return false;add(s,t.k,3);t.t=now();say(null,'harvest',{i:t.k,at:['pos',...TSPOT[i]]});gain(s,8+i);count(s,'colher');return true}
+function beastAct(i){act(s=>{const a=s.animals[i];if(!a)return;const A=ANIMALS[a.k];
+ if(a.t){const left=A[6]-(now()-a.t);if(left>0)return say(`${A[1]}: faltam ${fmt(left)}`);if(!room(s))return;add(s,A[5],1);a.t=0;say(`+1 ${ITEMS[A[5]][0]} ${ITEMS[A[5]][1]}`,'harvest');gain(s,A[7]/2|0);count(s,'bichos')}
+ else{if(!have(A[4],s))return say(`Precisa de 1 ${ITEMS[A[4]][0]} ${ITEMS[A[4]][1]} para alimentar`,'no');add(s,A[4],-1);a.t=now();say(`${A[0]} alimentado(a)`,'plant');gain(s,A[7]/2|0)}})}
+function tap(d,p){
+ if(d.t==='plot')plotAct(d.i);else if(d.t==='bicho')beastAct(d.i);else if(d.t==='oficina')open(d.k);else if(d.t==='celeiro')open('celeiro');else if(d.t==='mercado')open('mercado');else if(d.t==='casa')open('livro');
+ else if(d.t==='arvore')act(s=>treeRule(s,d.i));else if(d.t==='lago')open('pesca');else if(d.t==='deco')open('deco:'+d.i);
+ else if(d.t==='cao'){sfx('plant');toast(`🐶 ${S.dogs[d.i]} ganhou um carinho`);fly({i:'❤️',at:['pos',dogs[d.i].position.x,dogs[d.i].position.z]})}}
+function place(x,z){x=Math.max(-20,Math.min(20,Math.round(x*2)/2));z=Math.max(-20,Math.min(20,Math.round(z*2)/2));const p=placing;
+ if(Math.abs(x)<5.5&&Math.abs(z)<5.5)return toast('Ali fica a roça, escolha outro lugar');
+ if(p.move){placing=null;act(s=>{s.pos[p.move]=[x,z];say('Mudança feita','plant')})}
+ else if(p.i!==undefined){placing=null;act(s=>{const d=s.decos[p.i];if(d){d.x=x;d.z=z}})}
+ else act(s=>{if(s.decos.length>=80)return say('Limite de 80 enfeites','no');if(!pay(s,DECOS[p.k][2]))return;s.decos.push({k:p.k,x,z});say(null,'plant')});
+ ui()}
 // ---------- janelas ----------
-let view=null;
-const row=(ic,t,sub,btn,act,off)=>{const d=document.createElement('div');d.className='it';d.innerHTML=`<b>${ic}</b><div>${t}<small>${sub}</small></div>`;if(btn){const b=document.createElement('button');b.className='go';b.textContent=btn;b.disabled=!!off;b.onclick=()=>{act();ui();save();render()};d.append(b)}$('#body').append(d)};
+let view=null,fishing=null;
+const row=(ic,t,sub,btn,fn,off)=>{const d=document.createElement('div');d.className='it';d.innerHTML='<b></b><div><span></span><small></small></div>';d.querySelector('b').textContent=ic;d.querySelector('span').textContent=t;d.querySelector('small').textContent=sub;if(btn){const b=document.createElement('button');b.className='go';b.textContent=btn;b.disabled=!!off;b.onclick=fn;d.append(b)}$('#body').append(d);return d};
 const list=o=>Object.entries(o).map(([i,n])=>`${ITEMS[i][0]} ${have(i)}/${n}`).join('  ');
-function open(v){view=v;render();$('#modal').style.display='flex';$('#body').scrollTop=0}
-function close(){view=null;$('#modal').style.display='none'}
-function render(){if(!view)return;const b=$('#body'),sc=b.scrollTop;b.innerHTML='';const T=t=>$('#ttl').textContent=t;
- if(view==='mercado'){T('🛒 Mercado');for(const i in S.inv){const[ic,n,v]=ITEMS[i];row(ic,`${n} × ${S.inv[i]}`,`${v} 🪙 cada`,'Vender 1',()=>{if(have(i)){add(i,-1);S.c+=v}})}
-  if(!used())row('📦','Celeiro vazio','Colha algo para vender');
-  for(const k in ANIMALS){const A=ANIMALS[k],q=S.animals.filter(a=>a.k===k).length;row(A[0],`${A[1]} (${q}/4)`,S.l<A[2]?`Libera no nível ${A[2]}`:`Come ${ITEMS[A[4]][0]} e dá ${ITEMS[A[5]][0]} a cada ${fmt(A[6])}`,`${A[3]} 🪙`,()=>{S.c-=A[3];S.animals.push({k,t:0});beast(S.animals[S.animals.length-1],S.animals.length-1)},S.l<A[2]||S.c<A[3]||q>=4)}
-  if(S.plots.length<30)row('🟫','Mais 6 canteiros',`Você tem ${S.plots.length}`,`${S.plots.length*15} 🪙`,buyPlots,S.c<S.plots.length*15)}
- else if(view==='celeiro'){T(`📦 Celeiro ${used()}/${S.cap}`);for(const i in S.inv)row(ITEMS[i][0],ITEMS[i][1],`× ${S.inv[i]}`);const cost=S.cap*5;row('🔨','Ampliar +30 espaços','Cabe mais colheita',`${cost} 🪙`,()=>{S.c-=cost;S.cap+=30},S.c<cost)}
- else if(view==='pedidos'){T('🧺 Encomendas');S.orders.forEach((o,j)=>{const ok=Object.entries(o.w).every(([i,n])=>have(i)>=n);row('📜',`${o.n} · ${o.c} 🪙 · ${o.x} XP`,list(o.w),'Entregar',()=>{for(const[i,n]of Object.entries(o.w))add(i,-n);S.c+=o.c;gain(o.x);S.done++;S.orders[j]=makeOrder();toast('🧺 Entrega feita!')},!ok);const s=document.createElement('button');s.textContent='✕';s.title='Trocar pedido';s.onclick=()=>{S.orders[j]=makeOrder();save();render()};b.lastChild.append(s)})}
- else if(view==='livro'){T('📖 Caderno do sítio');row('⭐',`Nível ${S.l}`,`${S.done} encomendas entregues`);for(const i in CROPS){const c=CROPS[i];row(ITEMS[i][0],ITEMS[i][1],S.l<c[0]?`Libera no nível ${c[0]}`:`Semente ${c[1]} 🪙 · ${fmt(c[2])} · vende ${ITEMS[i][2]} 🪙`)}
-  row('❓','Como jogar','Plante, regue, colha. Arraste para andar pelo mapa; pinça ou rolagem para aproximar. A roça cresce mesmo com o jogo fechado.');
-  row('♻️','Recomeçar do zero','Apaga o sítio deste aparelho',b.dataset.sure?'Confirmar':'Apagar',()=>{if(b.dataset.sure){delete b.dataset.sure;S=fresh();save();rebuild();close()}else b.dataset.sure=1})}
+const rule=fn=>()=>act(fn);
+function open(v){view=v;fishing=null;render();$('#modal').style.display='flex';$('#body').scrollTop=0}
+function close(){view=null;fishing=null;$('#modal').style.display='none'}
+function field(label,val,fn){const d=row('✏️',label,'');const i=document.createElement('input');i.value=val;i.maxLength=24;i.onchange=()=>fn(i.value.trim()||val);d.querySelector('div').append(i)}
+function swatch(label,colors,cur,fn){const d=row('🎨',label,'');const w=document.createElement('div');w.className='sw';for(const c of colors){const b=document.createElement('button');b.style.background='#'+c.toString(16).padStart(6,'0');b.className=c===cur?'on':'';b.onclick=()=>fn(c);w.append(b)}d.querySelector('div').append(w)}
+const savePrefs=()=>{store('sitio-eu',me_);me.paint(me_.camisa,me_.chapeu);presence()};
+function tabs(cur,arr){const w=document.createElement('div');w.className='row';for(const[id,l]of arr){const b=document.createElement('button');b.textContent=l;b.className=id===cur?'on':'';b.onclick=()=>open(id);w.append(b)}$('#body').append(w)}
+const MT=[['mercado','Vender'],['animais','Animais'],['pomar','Pomar'],['enfeites','Enfeites']],DT=[['missoes','Missões'],['pedidos','Encomendas'],['feira','Feira'],['conquistas','Conquistas']];
+function render(){if(!view||view==='pesca'&&fishing)return;if(document.activeElement&&document.activeElement.tagName==='INPUT')return;const b=$('#body'),sc=b.scrollTop;b.innerHTML='';const T=t=>$('#ttl').textContent=t;
+ if(view==='mercado'){T('🛒 Mercado');tabs(view,MT);for(const i in S.inv){const[ic,n,v]=ITEMS[i];const d=row(ic,`${n} × ${S.inv[i]}`,`${v} 🪙 cada`,'Vender 1',rule(s=>{if(have(i,s)){add(s,i,-1);s.c+=v;say(null,'coin')}}));
+    const all=document.createElement('button');all.className='go';all.textContent='Tudo';all.onclick=rule(s=>{const q=have(i,s);add(s,i,-q);s.c+=v*q;say(null,'coin')});d.append(all)}
+  if(!used())row('📦','Celeiro vazio','Colha algo para vender')}
+ else if(view==='animais'){T('🐔 Animais e roça');tabs(view,MT);for(const k in ANIMALS){const A=ANIMALS[k],q=S.animals.filter(a=>a.k===k).length;row(A[0],`${A[1]} (${q}/4)`,S.l<A[2]?`Libera no nível ${A[2]}`:`Come ${ITEMS[A[4]][0]} e dá ${ITEMS[A[5]][0]} a cada ${fmt(A[6])}`,`${A[3]} 🪙`,rule(s=>{if(s.animals.filter(a=>a.k===k).length<4&&pay(s,A[3])){s.animals.push({k,t:0});say(`${A[0]} chegou!`,'coin')}}),S.l<A[2]||S.c<A[3]||q>=4)}
+  if(S.plots.length<30)row('🟫','Mais 6 canteiros',`Você tem ${S.plots.length}`,`${S.plots.length*15} 🪙`,confirmPlots,S.c<S.plots.length*15)}
+ else if(view==='pomar'){T(`🌳 Pomar ${S.trees.length}/${TSPOT.length}`);tabs(view,MT);for(const k in TREES){const[lv,pr,sec]=TREES[k];row(ITEMS[k][0],`Muda de ${ITEMS[k][1].toLowerCase()}`,S.l<lv?`Libera no nível ${lv}`:`Dá 3 frutas a cada ${fmt(sec)}, para sempre`,`${pr} 🪙`,rule(s=>{if(s.trees.length<TSPOT.length&&pay(s,pr)){s.trees.push({k,t:now()});say('🌱 Muda plantada','plant')}}),S.l<lv||S.c<pr||S.trees.length>=TSPOT.length)}}
+ else if(view==='enfeites'){T('🌷 Enfeites e mudanças');tabs(view,MT);for(const k in DECOS){const[ic,n,pr]=DECOS[k];row(ic,n,'Toque no chão para colocar',`${pr} 🪙`,()=>{placing={k};close();ui()},S.c<pr)}
+  for(const k in MOVABLE)row('🚚',MOVABLE[k],'Mudar de lugar','Mover',()=>{placing={move:k};close();ui()})}
+ else if(view.startsWith('deco:')){const i=+view.slice(5),d=S.decos[i];if(!d)return close();const[ic,n,pr]=DECOS[d.k];T(`${ic} ${n}`);
+  row('🚚','Mudar de lugar','Depois toque no chão','Mover',()=>{placing={i};close();ui()});row('🔄','Girar','','Girar',rule(s=>{const d=s.decos[i];if(d)d.r=((d.r||0)+1)%4}));
+  row('🪙','Guardar e receber metade',`${pr/2|0} moedas`,'Retirar',()=>{act(s=>{if(s.decos[i]){s.decos.splice(i,1);s.c+=pr/2|0;say(null,'coin')}});close()})}
+ else if(view==='ampliar'){T('🟫 Ampliar a roça?');const c=S.plots.length*15;row('🟫','6 canteiros novos',`Custa ${c} 🪙 (você tem ${S.c})`,'Comprar',()=>{close();buyPlots()},S.c<c)}
+ else if(view==='celeiro'){T(`📦 Celeiro ${used()}/${S.cap}`);for(const i in S.inv)row(ITEMS[i][0],ITEMS[i][1],`× ${S.inv[i]}`);const c=S.cap*5;row('🔨','Ampliar +30 espaços','Cabe mais colheita',`${c} 🪙`,rule(s=>{if(pay(s,s.cap*5)){s.cap+=30;say('Celeiro ampliado','coin')}}),S.c<c)}
+ else if(view==='missoes'){T('📅 Missões de hoje');tabs(view,DT);for(const m of S.day.m)row(m.ok?'✅':'🎯',MISSIONS[m.k][0].replace('%n',m.n),`${Math.min(m.p,m.n)}/${m.n} · prêmio ${m.c} 🪙 e ${m.x} XP`)}
+ else if(view==='pedidos'){T('🧺 Encomendas');tabs(view,DT);S.orders.forEach((o,j)=>{const ok=Object.entries(o.w).every(([i,n])=>have(i)>=n),id=JSON.stringify(o);const d=row('📜',`${o.n} · ${o.c} 🪙 · ${o.x} XP`,list(o.w),'Entregar',rule(s=>{if(JSON.stringify(s.orders[j])!==id||!Object.entries(o.w).every(([i,n])=>have(i,s)>=n))return;for(const[i,n]of Object.entries(o.w))add(s,i,-n);s.c+=o.c;s.done++;s.orders[j]=makeOrder(s);say('🧺 Entrega feita!','coin');gain(s,o.x);count(s,'entregar')}),!ok);
+    const x=document.createElement('button');x.textContent='✕';x.title='Trocar pedido';x.onclick=rule(s=>{s.orders[j]=makeOrder(s)});d.append(x)})}
+ else if(view==='feira'){T('🎪 Feira da semana');tabs(view,DT);const f=S.fair,[ic,n,v]=ITEMS[f.i];row(ic,`Meta: ${f.n} × ${n}`,`Entregue ${f.p}/${f.n}. Cada metade completa vale um prêmio. Troca toda segunda.`,f.p>=f.n?null:`Doar ${Math.min(have(f.i),f.n-f.p)}`,rule(s=>{const f=s.fair,q=Math.min(have(f.i,s),f.n-f.p);if(q<=0)return;add(s,f.i,-q);f.p+=q;say(`🎪 ${q} ${ic} para a feira`,'coin');const tier=f.p>=f.n?2:f.p>=f.n/2?1:0;while(f.paid<tier){f.paid++;const r=Math.round(ITEMS[f.i][2]*f.n*.6)*f.paid;s.c+=r;say(`🎀 Prêmio da feira: +${r} moedas`,'level');gain(s,20*f.paid);if(f.paid===2)count(s,'feira')}}),!have(f.i))}
+ else if(view==='conquistas'){T('🏅 Conquistas');tabs(view,DT);for(const[k,lv,ic,nm]of BADGES){const g=S.bd[k]||0;row(ic,`${nm} ${'★'.repeat(g)}${'☆'.repeat(3-g)}`,g<3?`${S.st[k]||0}/${lv[g]}`:'Completa!')}}
+ else if(view==='pesca'){T('🎣 Lago');row('🐟','Pescaria','Toque em Puxar quando o anzol passar pela faixa verde','Lançar',startFishing);for(const i of['lambari','tilapia','dourado'])row(ITEMS[i][0],ITEMS[i][1],`Vende ${ITEMS[i][2]} 🪙 · no celeiro: ${have(i)}`)}
+ else if(view==='ausente'){T('👋 Enquanto você estava fora');for(const[ic,t]of away)row(ic,t,'');row('🧺','Recolher a roça e o pomar','','Colher tudo',()=>{close();harvestAll()})}
+ else if(view==='livro'){T('📖 Caderno do sítio');row('⭐',`Nível ${S.l}`,`${S.done} encomendas · ${SEASON[1]}`);for(const i in CROPS){const c=CROPS[i];row(ITEMS[i][0],ITEMS[i][1],S.l<c[0]?`Libera no nível ${c[0]}`:`Semente ${c[1]} 🪙 · ${fmt(c[2])} · vende ${ITEMS[i][2]} 🪙`)}
+  row('❓','Como jogar','Arraste sobre os canteiros para plantar, regar ou colher vários. Arraste no chão para andar pelo mapa. Toque no lago para pescar. A chuva rega sozinha.')}
+ else if(view==='cfg'){T('⚙️ Sítio e amigos');
+  field('Nome do sítio',S.nome,v=>act(s=>{s.nome=v.slice(0,24)}));field('Seu nome',me_.nome,v=>{me_.nome=v;savePrefs()});
+  swatch('Camisa',[0x3d6fb4,0xc0392b,0x2e8b57,0x8e44ad,0xf39c12,0xe86a92],me_.camisa,c=>{me_.camisa=c;savePrefs();render()});
+  swatch('Chapéu',[0xd9a441,0x6d4526,0x222222,0xf2f2f2,0xc0392b,0x2980b9],me_.chapeu,c=>{me_.chapeu=c;savePrefs();render()});
+  [0,1].forEach(i=>field(`Cachorro ${i+1}`,S.dogs[i],v=>act(s=>{s.dogs[i]=v.slice(0,16)})));
+  if(!CFG)row('👫','Jogar a dois','Ainda desligado: falta preencher o arquivo firebase-config.js no site.');
+  else if(!room_)row('👫','Jogar a dois','Cria uma fazenda compartilhada a partir desta e gera o link de convite','Convidar',async()=>{const c=[...crypto.getRandomValues(new Uint8Array(12))].map(x=>(x%36).toString(36)).join('');if(await connect(c,true)){location.hash='sala-'+c;render()}});
+  else{const link=location.href.split('#')[0]+'#sala-'+room_;row('🔗','Link de convite',link,'Copiar',()=>navigator.clipboard.writeText(link).then(()=>toast('Link copiado'),()=>toast('Copie o link acima')));
+   for(const e of['👋','❤️','🎉','🆘'])row(e,'Mandar para quem está no sítio','','Enviar',()=>{presence(e);close()});
+   row('🚪','Voltar para o meu sítio','A fazenda compartilhada continua salva','Sair',()=>{leave();location.hash='';close()})}
+  if(!room_)row('♻️','Recomeçar do zero','Apaga o sítio deste aparelho',b.dataset.sure?'Confirmar':'Apagar',()=>{if(b.dataset.sure){delete b.dataset.sure;S=fresh();daily(S);changed();close()}else{b.dataset.sure=1;render()}})}
  else{const k=view,[ic,name,lv,cost,recs]=SHOPS[k],w=S.shops[k];T(`${ic} ${name}`);
-  if(!w)row('🔨',`Construir ${name}`,S.l<lv?`Libera no nível ${lv}`:recs.map(r=>ITEMS[r[0]][0]+' '+ITEMS[r[0]][1]).join(', '),`${cost} 🪙`,()=>{S.c-=cost;S.shops[k]={};drawShop(k)},S.l<lv||S.c<cost);
-  else{if(w.i){const left=w.t-now();row(ITEMS[w.i][0],ITEMS[w.i][1],left>0?`Pronto em ${fmt(left)}`:'Pronto!','Pegar',()=>{if(!room())return;add(w.i,1);gain(recs.find(r=>r[0]===w.i)[3]);delete w.i},left>0)}
-   for(const[out,need,sec]of recs){const ok=!w.i&&Object.entries(need).every(([i,n])=>have(i)>=n);row(ITEMS[out][0],ITEMS[out][1],`${list(need)} · ${fmt(sec)} · vende ${ITEMS[out][2]} 🪙`,'Fazer',()=>{for(const[i,n]of Object.entries(need))add(i,-n);w.i=out;w.t=now()+sec},!ok)}}}
+  if(!w)row('🔨',`Construir ${name}`,S.l<lv?`Libera no nível ${lv}`:recs.map(r=>ITEMS[r[0]][0]+' '+ITEMS[r[0]][1]).join(', '),`${cost} 🪙`,rule(s=>{if(!s.shops[k]&&pay(s,cost)){s.shops[k]={};say(`${ic} Construído!`,'level')}}),S.l<lv||S.c<cost);
+  else{if(w.i){const left=w.t-now();row(ITEMS[w.i][0],ITEMS[w.i][1],left>0?`Pronto em ${fmt(left)}`:'Pronto!','Pegar',rule(s=>{const w=s.shops[k];if(!w.i||w.t>now()||!room(s))return;const x=recs.find(r=>r[0]===w.i)[3];add(s,w.i,1);say(null,'harvest');delete w.i;gain(s,x);count(s,'fazer')}),left>0)}
+   for(const[out,need,sec]of recs){const ok=!w.i&&Object.entries(need).every(([i,n])=>have(i)>=n);row(ITEMS[out][0],ITEMS[out][1],`${list(need)} · ${fmt(sec)} · vende ${ITEMS[out][2]} 🪙`,'Fazer',rule(s=>{const w=s.shops[k];if(w.i||!Object.entries(need).every(([i,n])=>have(i,s)>=n))return;for(const[i,n]of Object.entries(need))add(s,i,-n);w.i=out;w.t=now()+sec;say(null,'plant')}),!ok)}}}
  b.scrollTop=sc}
-$('#x').onclick=close;$('#modal').onclick=e=>{if(e.target.id==='modal')close()};addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+function startFishing(){const b=$('#body');b.innerHTML='<p id="fmsg">Espere o anzol chegar na faixa verde…</p><div id="fish"><i></i><b></b></div>';const big=Math.random(),fishk=big>.92?'dourado':big>.6?'tilapia':'lambari',w={lambari:28,tilapia:19,dourado:11}[fishk],x=15+Math.random()*(70-w);
+ const zone=$('#fish i');zone.style.left=x+'%';zone.style.width=w+'%';const btn=document.createElement('button');btn.className='go';btn.textContent='Puxar!';b.append(btn);
+ const f=fishing={t:performance.now(),speed:fishk==='dourado'?1.25:.8,pos:0};const anim=()=>{if(fishing!==f)return;const u=((performance.now()-f.t)/1000*f.speed)%2;f.pos=(u<1?u:2-u)*100;$('#fish b').style.left=f.pos+'%';requestAnimationFrame(anim)};anim();
+ btn.onclick=()=>{const ok=f.pos>=x-1&&f.pos<=x+w+1;fishing=null;if(ok)act(s=>{if(!room(s))return;add(s,fishk,1);say(`🎣 Pegou um ${ITEMS[fishk][1]}!`,'fish');gain(s,fishk==='dourado'?25:6);count(s,'pescar')});else{toast('O peixe escapou…');sfx('no')}render()}}
+$('#x').onclick=close;$('#modal').onclick=e=>{if(e.target.id==='modal')close()};addEventListener('keydown',e=>{if(e.key==='Escape'){placing=null;close();ui()}});
 // ---------- HUD ----------
-const TOOLS=[['mao','✋','Colher'],['plantar','🌱','Plantar'],['regar','💧','Regar'],['mercado','🛒','Mercado'],['pedidos','🧺','Pedidos'],['celeiro','📦','Celeiro'],['livro','📖','Caderno']];
+const TOOLS=[['mao','✋','Colher'],['plantar','🌱','Plantar'],['regar','💧','Regar'],['mercado','🛒','Mercado'],['missoes','📅','Missões'],['celeiro','📦','Celeiro'],['livro','📖','Caderno']];
 function btns(el,arr,on,fn){el.innerHTML='';for(const[id,ic,l,off]of arr){const b=document.createElement('button');b.innerHTML=`<b>${ic}</b>${l}`;b.className=id===on?'on':'';b.disabled=!!off;b.onclick=()=>fn(id);el.append(b)}}
 let hud='';
-function ui(){$('#lv').textContent=`Nível ${S.l}`;$('#bar i').style.width=100*S.xp/NEED(S.l)+'%';$('#xp').textContent=`${S.xp}/${NEED(S.l)} XP`;$('#coins').textContent=`🪙 ${S.c}`;$('#barnc').textContent=`📦 ${used()}/${S.cap}`;
- $('#task').textContent=S.done?`🧺 ${S.orders.filter(o=>Object.entries(o.w).every(([i,n])=>have(i)>=n)).length} pedido(s) pronto(s) para entregar`:have('alface')||S.plots.some(p=>p.k)?'Meta: colha e entregue sua primeira encomenda 🧺':'Meta: toque em 🌱 Plantar e depois num canteiro';
+function ui(){$('#lv').textContent=`Nível ${S.l} ${SEASON[0]}`;$('#bar i').style.width=100*S.xp/NEED(S.l)+'%';$('#xp').textContent=`${S.xp}/${NEED(S.l)} XP`;$('#coins').textContent=`🪙 ${S.c}`;$('#barnc').textContent=`📦 ${used()}/${S.cap}`;$('#snd').textContent=me_.som?'🔊':'🔇';document.title=S.nome;
+ const ready=S.orders.filter(o=>Object.entries(o.w).every(([i,n])=>have(i)>=n)).length,left=S.day.m.filter(m=>!m.ok).length;
+ $('#task').textContent=placing?'📍 Toque no chão para colocar. Toque aqui para parar.':!S.st.plantar&&!S.done?'Toque em 🌱 Plantar e arraste sobre os canteiros':ready?`🧺 ${ready} encomenda(s) pronta(s)`:left?`📅 ${left} missão(ões) de hoje`:`✅ ${S.nome}: missões feitas`;
  const sig=tool+seed+S.l;if(sig===hud)return;hud=sig;
- btns($('#tools'),TOOLS,tool,id=>{if(['mao','plantar','regar'].includes(id)){tool=id;ui()}else open(id)});
+ btns($('#tools'),TOOLS,tool,id=>{placing=null;if(['mao','plantar','regar'].includes(id)){tool=id;ui()}else open(id)});
  $('#seeds').style.display=tool==='plantar'?'flex':'none';
  btns($('#seeds'),Object.entries(CROPS).map(([k,c])=>[k,ITEMS[k][0],c[0]>S.l?`🔒 nv ${c[0]}`:`${c[1]} 🪙`,c[0]>S.l]),seed,id=>{seed=id;ui()})}
+$('#task').onclick=()=>{if(placing){placing=null;ui()}else open(S.orders.some(o=>Object.entries(o.w).every(([i,n])=>have(i)>=n))?'pedidos':'missoes')};
+$('#all').onclick=harvestAll;$('#cfg').onclick=()=>open('cfg');
+$('#snd').onclick=()=>{me_.som=!me_.som;store('sitio-eu',me_);audio();sfx('coin');ui()};
 // ---------- toque / mouse ----------
-const ray=new THREE.Raycaster(),ptr=new Map();let moved=0,pinch=0,last=null,painted=new Set();
+const ray=new THREE.Raycaster(),ptr=new Map(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0);let moved=0,pinch=0,last=null,paint=null;
 function pick(e){ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:-(e.clientY/innerHeight)*2+1},cam);const h=ray.intersectObjects(clicks,true).find(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent}return true});return h&&{d:h.object.userData,p:h.point}}
+function ground_(){const p=new THREE.Vector3();return ray.ray.intersectPlane(floor,p)&&p}
+function stroke(e){const h=pick(e);if(h&&h.d.t==='plot'&&h.d.i<S.plots.length&&!paint.has(h.d.i)){paint.add(h.d.i);goal.set(h.p.x+.6,0,h.p.z+.9);const p=S.plots[h.d.i];
+ if((tool==='plantar'&&!p.k)||(tool==='regar'&&p.k&&!p.w)||(p.k&&prog(p)>=1))plotAct(h.d.i)}}
 const cv=R.domElement;
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1){moved=0;last=[e.clientX,e.clientY]}};
+cv.onpointerdown=e=>{audio();cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size===1){moved=0;last=[e.clientX,e.clientY];const h=pick(e);paint=!placing&&h&&h.d.t==='plot'&&h.d.i<S.plots.length?new Set():null}else paint=null};
 cv.onpointermove=e=>{if(!ptr.has(e.pointerId))return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
  if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom=Math.max(6,Math.min(24,zoom*pinch/d));pinch=d;moved=99;frame();return}
- const dx=e.clientX-last[0],dy=e.clientY-last[1];last=[e.clientX,e.clientY];moved+=Math.abs(dx)+Math.abs(dy);
- if(moved>8){const k=(cam.top-cam.bottom)/innerHeight,rx=Math.SQRT1_2,u=dx*k*rx,v=dy*k*rx*1.73;look.x=Math.max(-18,Math.min(18,look.x-u-v));look.z=Math.max(-18,Math.min(18,look.z+u-v));frame()}};
-const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);pinch=0;if(e.type==='pointerup'&&moved<=8&&!ptr.size){const h=pick(e);if(h&&h.d.t){goal.set(h.p.x+.6,0,h.p.z+.9);tap(h.d)}else{const p=new THREE.Vector3();ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),p);goal.copy(p)}}};
+ const dx=e.clientX-last[0],dy=e.clientY-last[1];moved+=Math.abs(dx)+Math.abs(dy);
+ if(moved>8){if(paint){if(!paint.size)stroke({clientX:e.clientX-dx,clientY:e.clientY-dy});const n=Math.ceil(Math.hypot(dx,dy)/12)||1;for(let k=1;k<=n;k++)stroke({clientX:last[0]+dx*k/n,clientY:last[1]+dy*k/n})}
+  else{const k=(cam.top-cam.bottom)/innerHeight,rx=Math.SQRT1_2,u=dx*k*rx,v=dy*k*rx*1.73;look.x=Math.max(-18,Math.min(18,look.x-u-v));look.z=Math.max(-18,Math.min(18,look.z+u-v));frame()}}
+ last=[e.clientX,e.clientY]};
+const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);pinch=0;paint=null;if(e.type==='pointerup'&&moved<=8&&!ptr.size){const h=pick(e),p=ground_();
+ if(placing){if(p)place(p.x,p.z)}else if(h&&h.d.t){goal.set(h.p.x+.6,0,h.p.z+.9);tap(h.d,h.p)}else if(p)goal.copy(p);presence()}};
 cv.onpointerup=up;cv.onpointercancel=up;
 addEventListener('wheel',e=>{if(view)return;zoom=Math.max(6,Math.min(24,zoom*(e.deltaY>0?1.1:.9)));frame()},{passive:true});
 // ---------- laço ----------
-function rebuild(){beasts.forEach(b=>world.remove(b.g));beasts.length=0;S.animals.forEach(beast);for(const k in SHOPS)drawShop(k);plots.forEach(p=>p.key='-');while(S.orders.length<3)S.orders.push(makeOrder());hud='';ui()}
-const tags=$('#tag'),v3=new THREE.Vector3();const tagEls=[];let ntag=0;
-function tag(x,y,z,txt){v3.set(x,y,z).project(cam);let e=tagEls[ntag];if(!e){e=tagEls[ntag]=document.createElement('span');tags.append(e)}ntag++;e.textContent=txt;e.style.display='';e.style.left=(v3.x+1)/2*innerWidth+'px';e.style.top=(1-v3.y)/2*innerHeight+'px'}
-let tPrev=0,slow=0;
+function sync(){while(beasts.length>S.animals.length){const b=beasts.pop();world.remove(b.g);clicks.splice(clicks.indexOf(b.g),1)}
+ S.animals.forEach((a,i)=>{if(beasts[i]&&beasts[i].k!==a.k){world.remove(beasts[i].g);clicks.splice(clicks.indexOf(beasts[i].g),1);beasts[i]=null}if(!beasts[i]){beast(a,i);const b=beasts.pop();b.k=a.k;beasts[i]=b}});
+ for(const k in SHOPS)drawShop(k);
+ for(const[k,g]of[['casa',casa],['celeiro',barn],['mercado',stall]]){const[x,z]=spot(k);g.position.set(x,0,z)}
+ drawTrees();drawDecos()}
+const tags=$('#tag'),tagEls=[];let ntag=0;
+function tag(x,y,z,txt){const[px,py]=screen(x,y,z);let e=tagEls[ntag];if(!e){e=tagEls[ntag]=document.createElement('span');tags.append(e)}ntag++;e.textContent=txt;e.style.display='';e.style.left=px+'px';e.style.top=py+'px'}
+function walk(o,to,speed,dt,t){const d=to.clone().sub(o.position);d.y=0;const l=d.length();if(l>.15){o.position.addScaledVector(d.normalize(),Math.min(l,speed*dt));o.rotation.y=Math.atan2(d.x,d.z);o.position.y=Math.abs(Math.sin(t*12))*.15;return true}o.position.y=0;return false}
+let tPrev=0,slow=0,wasRain=false;const skyDay=new THREE.Color(0xa9d8ef),skyDusk=new THREE.Color(0xf3b183),skyRain=new THREE.Color(0x8fa6b5);
 function step(ms){const t=ms/1000,dt=Math.min(.05,t-tPrev);tPrev=t;ntag=0;
- plots.forEach((P,i)=>{const p=S.plots[i];P.g.visible=i<S.plots.length||i<S.plots.length+6;P.soil.material=mat(!p?0x6f9e4c:p.w?0x6b452a:0x9a6a40);const key=p&&p.k?p.k+Math.min(3,prog(p)*3|0):'';if(key!==P.key){P.key=key;drawCrop(P,p||{})}if(p&&p.k&&prog(p)>=1){P.fx.position.y=Math.abs(Math.sin(t*3+i))*.07;tag(P.g.position.x,1.3,P.g.position.z,ITEMS[p.k][0])}else P.fx.position.y=0});
+ // dia e noite: ciclo de 12 minutos, igual para os dois jogadores
+ const h=(now()%720)/720,dark=Math.max(0,Math.min(1,(Math.sin((h-.75)*Math.PI*2)*.5+.5-.6)*3)),rain=weather();
+ $('#night').style.opacity=dark*.42;$('#rain').style.display=rain?'block':'none';scene.background.copy(skyDay).lerp(skyDusk,dark>0&&dark<1?.8:0).lerp(skyRain,rain?.9:0);sun.intensity=.65-.35*dark-(rain?.2:0);
+ plots.forEach((P,i)=>{const p=S.plots[i];P.g.visible=i<S.plots.length+6;P.soil.material=mat(!p?0x6f9e4c:p.w?0x6b452a:0x9a6a40);const key=p&&p.k?p.k+Math.min(3,prog(p)*3|0):'';if(key!==P.key){P.key=key;drawCrop(P,p||{})}if(p&&p.k&&prog(p)>=1){P.fx.position.y=Math.abs(Math.sin(t*3+i))*.07;tag(P.g.position.x,1.3,P.g.position.z,ITEMS[p.k][0])}else P.fx.position.y=0});
  if(S.plots.length<30){const P=plots[S.plots.length+2]||plots[S.plots.length];tag(P.g.position.x,.5,P.g.position.z,`➕ ${S.plots.length*15} 🪙`)}
- beasts.forEach((b,i)=>{const a=S.animals[i];if(!a)return;const A=ANIMALS[a.k];b.g.position.x=b.x+Math.sin(t*.4+b.ph)*.8;b.g.position.z=b.z+Math.cos(t*.3+b.ph)*.6;b.g.rotation.y=Math.sin(t*.25+b.ph)*2;if(!a.t)tag(b.g.position.x,2,b.g.position.z,'🍽️ '+ITEMS[A[4]][0]);else if(now()-a.t>=A[6])tag(b.g.position.x,2,b.g.position.z,ITEMS[A[5]][0])});
- for(const k in SHOPS){const w=S.shops[k],[x,z]=SPOT[k];if(!w)tag(x,2.2,z,S.l>=SHOPS[k][2]?'🔨':'🔒');else if(w.i&&now()>=w.t)tag(x,4.2,z,ITEMS[w.i][0]+' ✔')}
- tag(-11,3,1,'🛒');tag(2,5.6,-12,'📦');
+ beasts.forEach((b,i)=>{const a=S.animals[i];if(!a||!b)return;const A=ANIMALS[a.k];b.g.position.x=b.x+Math.sin(t*.4+b.ph)*.8;b.g.position.z=b.z+Math.cos(t*.3+b.ph)*.6;b.g.rotation.y=Math.sin(t*.25+b.ph)*2;if(!a.t)tag(b.g.position.x,2,b.g.position.z,'🍽️ '+ITEMS[A[4]][0]);else if(now()-a.t>=A[6])tag(b.g.position.x,2,b.g.position.z,ITEMS[A[5]][0])});
+ S.trees.forEach((tr,i)=>{if(now()-tr.t>=TREES[tr.k][2])tag(TSPOT[i][0],3.4,TSPOT[i][1],ITEMS[tr.k][0])});
+ for(const k in SHOPS){const w=S.shops[k],[x,z]=spot(k);if(!w)tag(x,2.2,z,S.l>=SHOPS[k][2]?'🔨':'🔒');else if(w.i&&now()>=w.t)tag(x,4.2,z,ITEMS[w.i][0]+' ✔')}
+ {const[x,z]=spot('mercado');tag(x,3,z,'🛒')}{const[x,z]=spot('celeiro');tag(x,5.6,z,'📦')}tag(12,1,11,'🎣');
+ walk(me,goal,7,dt,t);
+ dogs.forEach((d,i)=>{d.wait-=dt;if(d.wait<0){d.wait=2+Math.random()*4;d.goal.set(me.position.x+(Math.random()-.5)*5,0,me.position.z+(Math.random()-.5)*5)}walk(d,d.goal,4,dt,t);d.tail.rotation.z=Math.sin(t*14+i)*.5;tag(d.position.x,1.35,d.position.z,S.dogs[i])});
+ for(const id in friends)if(!others[id]){world.remove(friends[id]);delete friends[id]}
+ for(const id in others){const o=others[id];if(o.x===undefined)continue;let f=friends[id];if(!f){f=friends[id]=farmer(o.camisa,o.chapeu);f.position.set(o.x,0,o.z);world.add(f)}f.paint(o.camisa,o.chapeu);walk(f,new THREE.Vector3(o.x,0,o.z),7,dt,t);tag(f.position.x,2.3,f.position.z,(o.et&&Date.now()-o.et<5000?o.e+' ':'')+o.nome)}
  for(let i=ntag;i<tagEls.length;i++)tagEls[i].style.display='none';
- const d=goal.clone().sub(me.position);d.y=0;const l=d.length();if(l>.15){me.position.addScaledVector(d.normalize(),Math.min(l,7*dt));me.rotation.y=Math.atan2(d.x,d.z);me.position.y=Math.abs(Math.sin(t*12))*.15}else me.position.y=0;
+ decoG.traverse(o=>{if(o.userData.flame)o.scale.y=.8+Math.sin(t*11)*.15});
  sky.forEach((c,i)=>{c.position.x+=dt*(.3+i*.05);if(c.position.x>30)c.position.x=-30});
- if(t-slow>1){slow=t;if(view&&view!=='livro'&&view!=='mercado'&&view!=='pedidos'&&view!=='celeiro')render()}
+ if(t-slow>1){slow=t;
+  if(rain&&S.plots.some(p=>p.k&&!p.w&&prog(p)<1))act(s=>{for(const p of s.plots)if(p.k&&!p.w&&prog(p)<1)water(p)});
+  if(rain&&!wasRain)toast('🌧️ Chuva! A roça está sendo regada');wasRain=rain;
+  if(S.day.d!==day())act(()=>{});
+  drawTrees();ui();if(view&&(SHOPS[view]))render()}
  R.render(scene,cam)}
 function loop(ms){step(ms);requestAnimationFrame(loop)}
-function start(d){S=load(d);rebuild();frame();requestAnimationFrame(loop);setInterval(save,5000);addEventListener('pagehide',save)}
+let away=[];
+function summary(){if(!S.seen||now()-S.seen<120)return;const c=S.plots.filter(p=>p.k&&prog(p)>=1&&(now()-p.t)>0).length,a=S.animals.filter(a=>a.t&&now()-a.t>=ANIMALS[a.k][6]).length,f=S.trees.filter(t=>now()-t.t>=TREES[t.k][2]).length,w=Object.values(S.shops).filter(w=>w.i&&now()>=w.t).length;
+ away=[[c,'🌾','canteiro(s) para colher'],[a,'🥚','animal(is) com produto'],[f,'🌳','árvore(s) com fruta'],[w,'🍞','receita(s) pronta(s)']].filter(x=>x[0]).map(([n,ic,t])=>[ic,`${n} ${t}`]);if(away.length)open('ausente')}
+function start(d){S=load(d);daily(S);sync();ui();frame();summary();requestAnimationFrame(loop);setInterval(save,5000);addEventListener('pagehide',save);
+ const code=(location.hash.match(/^#sala-([a-z0-9]{12})$/)||[])[1]||store('sitio-sala');
+ if(CFG&&code)connect(code,false).then(ok=>{if(ok)location.hash='sala-'+code})}
 window.claude?.hot?.snapshot?.(()=>S);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script>
