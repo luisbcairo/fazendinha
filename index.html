@@ -30,7 +30,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .row button{min-width:0;flex:1 0 auto;padding:5px 4px;border-radius:12px;font-size:11px;white-space:nowrap;flex:none}
 .row button b{display:block;font-size:22px;line-height:1.2}
 .row button.on{background:#ffd86b}
-#tools button{padding:5px 3px}@media(max-width:480px){#tools{gap:0;padding:4px 2px}#tools button{font-size:9.5px;letter-spacing:-.2px;padding:5px 1px;flex:1 1 0}#tools button b{font-size:20px}}
+#tools button{padding:5px 3px}@media(max-width:480px){#tools{gap:0;padding:4px 2px}#tools button{font-size:9.5px;letter-spacing:-.2px;padding:5px 1px;flex:1 1 0}#tools button b{font-size:20px}#tools button:nth-child(n+7){display:none}#tools{width:calc(100vw - 12px)}}
 #top>*{white-space:nowrap}#lvl{min-width:130px}.row button:disabled{opacity:.4}
 </style>
 <div id="dock"><div class="card row" id="seeds"></div><div class="card row" id="tools"></div></div>
@@ -466,7 +466,7 @@ function ui(){$('#lv').textContent=`Nível ${S.l} ${SEASON[0]}`;$('#bar i').styl
  $('#seeds').style.display=tool==='plantar'?'flex':'none';
  btns($('#seeds'),Object.entries(CROPS).map(([k,c])=>[k,ITEMS[k][0],c[0]>S.l?`🔒 nv ${c[0]}`:`${c[1]} 🪙`,c[0]>S.l]),seed,id=>{seed=id;ui()})}
 $('#task').onclick=()=>{if(placing){placing=null;ui()}else if(S.tut<TUT.length){S.tut=TUT.length;save();ui()}else open(S.orders.some(o=>temTudo(o.w))?'pedidos':FESTA&&S.gift!==day()?'festa':'missoes')};
-$('#all').onclick=harvestAll;$('#cfg').onclick=()=>open('cfg');
+$('#all').onclick=harvestAll;$('#barnc').onclick=()=>open('celeiro');$('#cfg').onclick=()=>open('cfg');
 $('#snd').onclick=()=>{me_.som=!me_.som;store('sitio-eu',me_);audio();sfx('coin');ui()};
 // ---------- toque / mouse ----------
 const ray=new THREE.Raycaster(),ptr=new Map(),floor=new THREE.Plane(new THREE.Vector3(0,1,0),0);let moved=0,pinch=0,last=null,paint=null;
