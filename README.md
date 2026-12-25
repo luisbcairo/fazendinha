@@ -1,14 +1,7 @@
 # Sítio Boa Vista
 
-Jogo de fazenda 3D no navegador: roça, animais, pomar, pesca, oficinas, encomendas, missões, feira semanal, enfeites e modo a dois.
+Jogo de fazenda 3D para uma pessoa: roça, animais, pomar, pesca, oficinas, encomendas, missões, feira semanal e enfeites.
 
-## Ligar o modo a dois
+Funciona sem internet: baixe o `index.html` e abra no navegador, ou acesse o site uma vez para ele ficar guardado no aparelho. O progresso fica salvo no próprio aparelho.
 
-1. Em console.firebase.google.com, crie um projeto.
-2. Em **Realtime Database**, crie o banco.
-3. Na aba **Regras**, cole o conteúdo de `database.rules.json` e publique.
-4. Em **Configurações do projeto > Seus apps**, adicione um app Web e copie a configuração.
-5. Cole em `firebase-config.js`, tirando os `//`, e confira se há o `databaseURL`.
-6. No jogo, abra ⚙️ e toque em **Convidar**.
-
-Quem tiver o link de convite pode ver e alterar a fazenda. Essas regras não exigem login.
+Usa [Three.js](https://threejs.org) (licença MIT), incluído no próprio arquivo.
